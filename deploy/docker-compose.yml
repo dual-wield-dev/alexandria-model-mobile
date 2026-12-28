@@ -1,0 +1,52 @@
+# Cloud-agnostic deployment for Alexandria Mobile Model.
+# The app container publishes no host ports. cloudflared reaches it on the
+# private `tunnel` network and serves https://amm.dualwield.dev.
+#
+# Secrets live in files under SECRETS_DIR (mounted read-only), not in this file.
+
+services:
+  amm:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: amm:local
+    container_name: amm
+    restart: unless-stopped
+    environment:
+      PORT: "8780"
+      DB_DRIVER: ${DB_DRIVER:-sqlite}
+      SQLITE_PATH: /data/amm.db
+      PUBLIC_URL: https://amm.dualwield.dev
+      COOKIE_SECURE: "true"
+      EMAIL_SENDER: log
+      SECRETS_DIR: /run/secrets/amm
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+    volumes:
+      - amm-data:/data
+      - ${SECRETS_DIR:-./secrets}:/run/secrets/amm:ro
+    expose:
+      - "8780"
+    networks:
+      - tunnel
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: amm-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    volumes:
+      - ${SECRETS_DIR:-./secrets}:/run/secrets/amm:ro
+    networks:
+      - tunnel
+    depends_on:
+      - amm
+
+networks:
+  tunnel:
+    name: amm-tunnel
+    driver: bridge
+
+volumes:
+  amm-data:

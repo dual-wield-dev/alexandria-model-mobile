@@ -1,0 +1,550 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Alexandria Mobile Model API",
+    "version": "0.1.0",
+    "description": "Tasks and notes tracker. Human users authenticate with an HTTP-only session cookie after email magic-code login. Headless agent-role callers authenticate with Authorization: Bearer <api-key>."
+  },
+  "servers": [{ "url": "/" }],
+  "tags": [
+    { "name": "ops" },
+    { "name": "auth" },
+    { "name": "tasks" },
+    { "name": "notes" }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "tags": ["ops"],
+        "summary": "Liveness and database ping",
+        "operationId": "getHealthz",
+        "responses": {
+          "200": {
+            "description": "Healthy",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } }
+          },
+          "503": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/version": {
+      "get": {
+        "tags": ["ops"],
+        "summary": "Application name and version",
+        "operationId": "getVersion",
+        "responses": {
+          "200": {
+            "description": "Version",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Version" } } }
+          }
+        }
+      }
+    },
+    "/api/openapi.json": {
+      "get": {
+        "tags": ["ops"],
+        "summary": "This OpenAPI document",
+        "operationId": "getOpenAPI",
+        "responses": {
+          "200": { "description": "OpenAPI 3 JSON", "content": { "application/json": { "schema": { "type": "object" } } } }
+        }
+      }
+    },
+    "/api/capabilities": {
+      "get": {
+        "tags": ["ops"],
+        "summary": "Auth-aware capability discovery",
+        "operationId": "getCapabilities",
+        "responses": {
+          "200": {
+            "description": "Capabilities for the current caller",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Capabilities" } } }
+          }
+        }
+      }
+    },
+    "/api/auth/request-code": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Send a 6-digit magic login code",
+        "operationId": "requestCode",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EmailRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Code issued",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RequestCodeResponse" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/auth/verify": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Verify magic code and set session cookie",
+        "operationId": "verifyCode",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VerifyRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated",
+            "headers": {
+              "Set-Cookie": { "schema": { "type": "string" }, "description": "amm_session HTTP-only cookie" }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthUserResponse" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Clear the current session",
+        "operationId": "logout",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Logged out", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ok" } } } },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": ["auth"],
+        "summary": "Current principal",
+        "operationId": "getMe",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Current user and effective role",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MeResponse" } } }
+          },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/auth/keys": {
+      "get": {
+        "tags": ["auth"],
+        "summary": "List API keys (browser session / user role only)",
+        "operationId": "listAPIKeys",
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Keys",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIKeyList" } } }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["auth"],
+        "summary": "Create an API key; secret is returned once",
+        "operationId": "createAPIKey",
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIKeyCreate" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/APIKeyCreated" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/auth/keys/{id}": {
+      "delete": {
+        "tags": ["auth"],
+        "summary": "Revoke an API key",
+        "operationId": "revokeAPIKey",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "responses": {
+          "200": { "description": "Revoked", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ok" } } } },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "tags": ["tasks"],
+        "summary": "List tasks",
+        "operationId": "listTasks",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Task list",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskList" } } }
+          },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["tasks"],
+        "summary": "Create a task (idempotent on client_id)",
+        "operationId": "createTask",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskInput" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
+          "200": { "description": "Existing row for client_id", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/tasks/{id}": {
+      "get": {
+        "tags": ["tasks"],
+        "summary": "Get a task",
+        "operationId": "getTask",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "responses": {
+          "200": { "description": "Task", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
+          "401": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "patch": {
+        "tags": ["tasks"],
+        "summary": "Update a task",
+        "operationId": "updateTask",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskPatch" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "tags": ["tasks"],
+        "summary": "Delete a task",
+        "operationId": "deleteTask",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "responses": {
+          "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ok" } } } },
+          "401": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/notes": {
+      "get": {
+        "tags": ["notes"],
+        "summary": "List notes",
+        "operationId": "listNotes",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Note list",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NoteList" } } }
+          },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "post": {
+        "tags": ["notes"],
+        "summary": "Create a note (idempotent on client_id)",
+        "operationId": "createNote",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NoteInput" } } }
+        },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Note" } } } },
+          "200": { "description": "Existing row for client_id", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Note" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/notes/{id}": {
+      "get": {
+        "tags": ["notes"],
+        "summary": "Get a note",
+        "operationId": "getNote",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "responses": {
+          "200": { "description": "Note", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Note" } } } },
+          "401": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "patch": {
+        "tags": ["notes"],
+        "summary": "Update a note",
+        "operationId": "updateNote",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NotePatch" } } }
+        },
+        "responses": {
+          "200": { "description": "Updated", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Note" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "tags": ["notes"],
+        "summary": "Delete a note",
+        "operationId": "deleteNote",
+        "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "responses": {
+          "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ok" } } } },
+          "401": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "cookieAuth": { "type": "apiKey", "in": "cookie", "name": "amm_session" },
+      "bearerAuth": { "type": "http", "scheme": "bearer" }
+    },
+    "parameters": {
+      "ID": { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+    },
+    "responses": {
+      "Error": {
+        "description": "Error",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "type": "string", "enum": ["ok"] } }
+      },
+      "Version": {
+        "type": "object",
+        "required": ["name", "version"],
+        "properties": {
+          "name": { "type": "string" },
+          "version": { "type": "string" }
+        }
+      },
+      "Ok": {
+        "type": "object",
+        "required": ["ok"],
+        "properties": { "ok": { "type": "boolean" } }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["invalid_request", "unauthorized", "forbidden", "not_found", "conflict", "cooldown", "locked", "internal"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "Role": { "type": "string", "enum": ["user", "agent"] },
+      "Priority": { "type": "string", "enum": ["low", "medium", "high"] },
+      "User": {
+        "type": "object",
+        "required": ["id", "email", "role", "created_at"],
+        "properties": {
+          "id": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "role": { "$ref": "#/components/schemas/Role" },
+          "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "EmailRequest": {
+        "type": "object",
+        "required": ["email"],
+        "properties": { "email": { "type": "string", "format": "email" } }
+      },
+      "VerifyRequest": {
+        "type": "object",
+        "required": ["email", "code"],
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "code": { "type": "string", "minLength": 6, "maxLength": 6 }
+        }
+      },
+      "RequestCodeResponse": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean" },
+          "cooldown_seconds": { "type": "integer", "enum": [30] }
+        }
+      },
+      "AuthUserResponse": {
+        "type": "object",
+        "properties": { "user": { "$ref": "#/components/schemas/User" } }
+      },
+      "MeResponse": {
+        "type": "object",
+        "properties": {
+          "user": { "$ref": "#/components/schemas/User" },
+          "role": { "$ref": "#/components/schemas/Role" }
+        }
+      },
+      "APIKey": {
+        "type": "object",
+        "required": ["id", "user_id", "name", "prefix", "created_at"],
+        "properties": {
+          "id": { "type": "string" },
+          "user_id": { "type": "string" },
+          "name": { "type": "string" },
+          "prefix": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "revoked_at": { "type": "string", "format": "date-time", "nullable": true },
+          "last_used_at": { "type": "string", "format": "date-time", "nullable": true }
+        }
+      },
+      "APIKeyList": {
+        "type": "object",
+        "properties": { "keys": { "type": "array", "items": { "$ref": "#/components/schemas/APIKey" } } }
+      },
+      "APIKeyCreate": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string", "maxLength": 80 } }
+      },
+      "APIKeyCreated": {
+        "type": "object",
+        "required": ["key", "secret"],
+        "properties": {
+          "key": { "$ref": "#/components/schemas/APIKey" },
+          "secret": { "type": "string", "description": "Plaintext Bearer token shown once" }
+        }
+      },
+      "Task": {
+        "type": "object",
+        "required": ["id", "user_id", "client_id", "title", "body", "completed", "priority", "tags", "created_at", "updated_at"],
+        "properties": {
+          "id": { "type": "string" },
+          "user_id": { "type": "string" },
+          "client_id": { "type": "string" },
+          "title": { "type": "string" },
+          "body": { "type": "string" },
+          "completed": { "type": "boolean" },
+          "priority": { "$ref": "#/components/schemas/Priority" },
+          "due_date": { "type": "string", "format": "date", "nullable": true },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TaskInput": {
+        "type": "object",
+        "required": ["client_id", "title"],
+        "properties": {
+          "client_id": { "type": "string" },
+          "title": { "type": "string" },
+          "body": { "type": "string" },
+          "completed": { "type": "boolean" },
+          "priority": { "$ref": "#/components/schemas/Priority" },
+          "due_date": { "type": "string", "format": "date", "nullable": true },
+          "tags": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "TaskPatch": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "body": { "type": "string" },
+          "completed": { "type": "boolean" },
+          "priority": { "$ref": "#/components/schemas/Priority" },
+          "due_date": { "type": "string", "format": "date", "nullable": true },
+          "tags": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "TaskList": {
+        "type": "object",
+        "properties": { "tasks": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } } }
+      },
+      "Note": {
+        "type": "object",
+        "required": ["id", "user_id", "client_id", "title", "content", "pinned", "tags", "created_at", "updated_at"],
+        "properties": {
+          "id": { "type": "string" },
+          "user_id": { "type": "string" },
+          "client_id": { "type": "string" },
+          "title": { "type": "string" },
+          "content": { "type": "string" },
+          "pinned": { "type": "boolean" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "NoteInput": {
+        "type": "object",
+        "required": ["client_id", "title"],
+        "properties": {
+          "client_id": { "type": "string" },
+          "title": { "type": "string" },
+          "content": { "type": "string" },
+          "pinned": { "type": "boolean" },
+          "tags": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "NotePatch": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "content": { "type": "string" },
+          "pinned": { "type": "boolean" },
+          "tags": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "NoteList": {
+        "type": "object",
+        "properties": { "notes": { "type": "array", "items": { "$ref": "#/components/schemas/Note" } } }
+      },
+      "Capabilities": {
+        "type": "object",
+        "properties": {
+          "authenticated": { "type": "boolean" },
+          "role": { "type": "string" },
+          "auth": { "type": "object" },
+          "roles": { "type": "object" },
+          "capabilities": { "type": "object" },
+          "discovery": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

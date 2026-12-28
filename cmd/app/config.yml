@@ -1,0 +1,18 @@
+# Wails 3 project metadata for the native shell in cmd/app.
+# Standard `go build ./...` compiles stub.go only (no Wails SDK).
+# Native builds: copy wails.go.example to wails.go, then:
+#   go get github.com/wailsapp/wails/v3@latest
+#   go build -tags wails -o bin/amm-app ./cmd/app
+#   Desktop: wails3 build
+#   Android: wails3 task android:build
+#   iOS:     wails3 task ios:build
+
+info:
+  companyName: Dual Wield
+  productName: Alexandria Mobile Model
+  productIdentifier: dev.dualwield.amm
+  version: 0.1.0
+  copyright: Public domain (Unlicense)
+  comments: Mobile-first Tasks and Notes reference app
+  description: Canonical Alexandria mobile reference implementation
+

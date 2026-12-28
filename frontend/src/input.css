@@ -1,0 +1,118 @@
+@import "tailwindcss";
+@source "../src";
+@source "../static";
+
+@custom-variant light (&:where(.light, .light *));
+
+:root,
+html.dark {
+  --amm-bg: #020617;
+  --amm-surface: #0f172a;
+  --amm-border: #1e293b;
+  --amm-text: #e2e8f0;
+  --amm-muted: #94a3b8;
+  --amm-input: #0f172a;
+}
+
+html.light {
+  --amm-bg: #f8fafc;
+  --amm-surface: #ffffff;
+  --amm-border: #e2e8f0;
+  --amm-text: #0f172a;
+  --amm-muted: #475569;
+  --amm-input: #ffffff;
+}
+
+html,
+body,
+#app {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  margin: 0;
+  background: var(--amm-bg);
+  color: var(--amm-text);
+}
+
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100%;
+  background: var(--amm-bg);
+  color: var(--amm-text);
+}
+
+.app-nav {
+  display: flex;
+  flex-shrink: 0;
+  border-top: 1px solid var(--amm-border);
+  background: var(--amm-bg);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.amm-header {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--amm-border);
+  padding: 0.75rem 1rem;
+}
+
+.amm-card {
+  border: 1px solid var(--amm-border);
+  background: var(--amm-surface);
+  border-radius: 1rem;
+  padding: 0.75rem;
+}
+
+.amm-muted {
+  color: var(--amm-muted);
+}
+
+.amm-input,
+.amm-select,
+.amm-textarea {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid var(--amm-border);
+  background: var(--amm-input);
+  color: var(--amm-text);
+  padding: 0.75rem;
+  font-size: 1rem;
+  outline: none;
+}
+
+.amm-textarea {
+  min-height: 4.5rem;
+}
+
+.amm-form {
+  flex-shrink: 0;
+  border-top: 1px solid var(--amm-border);
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+@media (min-width: 768px) {
+  body {
+    display: flex;
+    justify-content: center;
+    background: #020617;
+  }
+
+  html.light body {
+    background: #e2e8f0;
+  }
+
+  #app {
+    width: 100%;
+    max-width: 42rem;
+    border-left: 1px solid var(--amm-border);
+    border-right: 1px solid var(--amm-border);
+  }
+}
