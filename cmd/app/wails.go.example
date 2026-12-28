@@ -1,0 +1,51 @@
+//go:build wails
+
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/dual-wield-dev/alexandria-model-mobile/internal/app"
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+// Native Wails 3 shell. The HTTP API still runs locally; the webview loads the
+// same frontend/ that cmd/server embeds. Build with:
+//
+//	go get github.com/wailsapp/wails/v3@latest
+//	go build -tags wails -o bin/amm-app ./cmd/app
+func main() {
+	rt, err := app.Boot()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "boot: %v\n", err)
+		os.Exit(1)
+	}
+	defer rt.Close()
+
+	go func() {
+		if err := rt.ListenAndServe(); err != nil {
+			fmt.Fprintf(os.Stderr, "server: %v\n", err)
+			os.Exit(1)
+		}
+	}()
+
+	url := "http://127.0.0.1:" + rt.Cfg.Port + "/"
+	wailsApp := application.New(application.Options{
+		Name:        "Alexandria Mobile Model",
+		Description: "Tasks and notes reference app",
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		},
+	})
+	wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:  "Alexandria",
+		Width:  420,
+		Height: 860,
+		URL:    url,
+	})
+	if err := wailsApp.Run(); err != nil {
+		fmt.Fprintf(os.Stderr, "wails: %v\n", err)
+		os.Exit(1)
+	}
+}

@@ -1,0 +1,25 @@
+# Local toolchain binaries (esbuild, Tailwind standalone CLIs)
+.tools/
+
+# Runtime data
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets and local env
+.env
+deploy/.env
+/secrets/
+deploy/secrets/*
+!deploy/secrets/.gitkeep
+
+# Build outputs
+bin/
+/dist/
+*.exe
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
